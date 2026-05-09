@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>專業活動費用分攤計算器</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts: Noto Sans TC -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <!-- 引入 Phosphor Icons (可選，增加視覺效果) -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f3f4f6; /* Tailwind gray-100 */
+        }
+        /* 自訂一些動畫或微調樣式 */
+        .card-shadow {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+        
+        /* Toast 通知樣式 */
+        #toast {
+            visibility: hidden;
+            min-width: 250px;
+            margin-left: -125px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 8px;
+            padding: 16px;
+            position: fixed;
+            z-index: 50;
+            left: 50%;
+            bottom: 30px;
+            font-size: 17px;
+            opacity: 0;
+            transition: opacity 0.3s, visibility 0.3s, bottom 0.3s;
+        }
+
+        #toast.show {
+            visibility: visible;
+            opacity: 1;
+            bottom: 50px;
+        }
+    </style>
+</head>
+<body class="text-gray-800 antialiased min-h-screen flex flex-col">
+
+    <header class="bg-indigo-600 text-white shadow-md py-4 px-6 sticky top-0 z-10">
+        <div class="max-w-3xl mx-auto flex items-center justify-center space-x-2">
+            <i class="ph ph-calculator text-2xl"></i>
+            <h1 class="text-xl font-bold tracking-wide">專業分攤計算器</h1>
+        </div>
+    </header>
+
+    <main class="flex-grow p-4 md:p-6 lg:p-8 flex justify-center">
+        <div class="w-full max-w-3xl space-y-6">
+
+            <section class="bg-white rounded-xl card-shadow p-5 md:p-6 border-l-4 border-indigo-500">
+                <h2 class="text-lg font-semibold mb-4 text-gray-700 flex items-center">
+                    <i class="ph ph-users text-indigo-500 mr-2 text-xl"></i> 基本人數設定
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label for="totalPeople" class="block text-sm font-medium text-gray-600 mb-1">總人數</label>
+                        <div class="relative rounded-md shadow-sm">
+                            <input type="number" id="totalPeople" min="1" value="5" class="form-input block w-full rounded-md border-gray-300 pl-3 pr-10 py-2 focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border" placeholder="輸入總參與人數">
+                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                                <span class="text-gray-500 sm:text-sm">人</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="drinkingPeople" class="block text-sm font-medium text-gray-600 mb-1">喝酒人數 (或特殊項目參與人數)</label>
+                        <div class="relative rounded-md shadow-sm">
+                            <input type="number" id="drinkingPeople" min="0" value="3" class="form-input block w-full rounded-md border-gray-300 pl-3 pr-10 py-2 focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border" placeholder="輸入喝酒人數">
+                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                                <span class="text-gray-500 sm:text-sm">人</span>
+                            </div>
+                        </div>
+                        <p class="mt-1 text-xs text-gray-400">若無喝酒請填 0。此數字不能大於總人數。</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="bg-white rounded-xl card-shadow p-5 md:p-6 border-l-4 border-emerald-500">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-lg font-semibold text-gray-700 flex items-center">
+                        <i class="ph ph-money text-emerald-500 mr-2 text-xl"></i> 共同費用 (所有人平攤)
+                    </h2>
+                </div>
+                
+                <div id="commonExpensesContainer" class="space-y-3">
+                    <!-- 預設項目：包廂費 -->
+                    <div class="flex items-center space-x-2">
+                        <input type="text" value="包廂/場地費" class="w-1/3 rounded-md border-gray-300 py-2 px-3 focus:border-emerald-500 focus:ring-emerald-500 sm:text-sm border bg-gray-50 text-gray-600" placeholder="項目名稱" readonly>
+                        <div class="relative flex-grow rounded-md shadow-sm">
+                            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                                <span class="text-gray-500 sm:text-sm">$</span>
+                            </div>
+                            <input type="number" min="0" class="common-expense form-input block w-full rounded-md border-gray-300 pl-7 pr-3 py-2 focus:border-emerald-500 focus:ring-emerald-500 sm:text-sm border" placeholder="輸入金額">
+                        </div>
+                    </div>
+                     <!-- 預設項目：餐點費 -->
+                     <div class="flex items-center space-x-2">
+                        <input type="text" value="共同餐點/服務費" class="w-1/3 rounded-md border-gray-300 py-2 px-3 focus:border-emerald-500 focus:ring-emerald-500 sm:text-sm border bg-gray-50 text-gray-600" placeholder="項目名稱" readonly>
+                        <div class="relative flex-grow rounded-md shadow-sm">
+                            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                                <span class="text-gray-500 sm:text-sm">$</span>
+                            </div>
+                            <input type="number" min="0" class="common-expense form-input block w-full rounded-md border-gray-300 pl-7 pr-3 py-2 focus:border-emerald-500 focus:ring-emerald-500 sm:text-sm border" placeholder="輸入金額">
+                        </div>
+                    </div>
+                </div>
+                <button type="button" id="addCommonExpenseBtn" class="mt-4 flex items-center text-sm text-emerald-600 hover:text-emerald-800 font-medium transition-colors">
+                    <i class="ph ph-plus-circle mr-1"></i> 新增共同費用項目
+                </button>
+            </section>
+
+            <section class="bg-white rounded-xl card-shadow p-5 md:p-6 border-l-4 border-amber-500">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-lg font-semibold text-gray-700 flex items-center">
+                        <i class="ph ph-wine text-amber-500 mr-2 text-xl"></i> 特定費用 (部分人平攤)
+                    </h2>
+                </div>
+
+                <div id="specificExpensesContainer" class="space-y-3">
+                    <!-- 預設項目：酒錢 -->
+                    <div class="flex items-center space-x-2">
+                        <input type="text" value="酒錢" class="w-1/3 rounded-md border-gray-300 py-2 px-3 focus:border-amber-500 focus:ring-amber-500 sm:text-sm border bg-gray-50 text-gray-600" placeholder="項目名稱" readonly>
+                        <div class="relative flex-grow rounded-md shadow-sm">
+                            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                                <span class="text-gray-500 sm:text-sm">$</span>
+                            </div>
+                            <input type="number" min="0" class="specific-expense form-input block w-full rounded-md border-gray-300 pl-7 pr-3 py-2 focus:border-amber-500 focus:ring-amber-500 sm:text-sm border" placeholder="輸入金額">
+                        </div>
+                    </div>
+                </div>
+                 <button type="button" id="addSpecificExpenseBtn" class="mt-4 flex items-center text-sm text-amber-600 hover:text-amber-800 font-medium transition-colors">
+                    <i class="ph ph-plus-circle mr-1"></i> 新增特定費用項目 (由上方設定的喝酒人數平攤)
+                </button>
+            </section>
+
+            <section class="bg-indigo-50 rounded-xl card-shadow p-5 md:p-6 border border-indigo-100">
+                <div class="flex justify-between items-center mb-4">
+                     <h2 class="text-xl font-bold text-indigo-800 flex items-center">
+                        <i class="ph ph-receipt text-indigo-600 mr-2 text-2xl"></i> 結算明細
+                    </h2>
+                    <button id="copyBtn" class="flex items-center px-3 py-1.5 bg-indigo-600 text-white text-sm rounded-md hover:bg-indigo-700 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 shadow-sm">
+                        <i class="ph ph-copy mr-1.5"></i> 複製明細
+                    </button>
+                </div>
+
+                <div class="space-y-4">
+                    <!-- 總結數據卡片 -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="bg-white p-3 rounded-lg shadow-sm border border-gray-100 text-center">
+                            <p class="text-xs text-gray-500 mb-1">共同總費用</p>
+                            <p class="text-lg font-semibold text-emerald-600">$<span id="totalCommonDisplay">0</span></p>
+                        </div>
+                        <div class="bg-white p-3 rounded-lg shadow-sm border border-gray-100 text-center">
+                            <p class="text-xs text-gray-500 mb-1">特定總費用</p>
+                            <p class="text-lg font-semibold text-amber-600">$<span id="totalSpecificDisplay">0</span></p>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-100">
+                        <div class="flex justify-between items-center mb-2">
+                             <span class="text-sm font-medium text-gray-500">總消費金額</span>
+                             <span class="text-xl font-bold text-gray-800">$<span id="grandTotalDisplay">0</span></span>
+                        </div>
+                    </div>
+
+                    <!-- 分攤結果列表 -->
+                    <div class="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
+                        <div class="px-4 py-3 bg-gray-50 border-b border-gray-200">
+                            <h3 class="text-sm font-medium text-gray-700">每人應付金額 (無條件進位至整數)</h3>
+                        </div>
+                        <ul class="divide-y divide-gray-100">
+                            <li class="px-4 py-3 flex justify-between items-center hover:bg-gray-50 transition-colors">
+                                <div>
+                                    <span class="font-medium text-gray-800 block">無喝酒者 (共 <span id="nonDrinkersCountDisplay">0</span> 人)</span>
+                                    <span class="text-xs text-gray-500">僅分攤共同費用</span>
+                                </div>
+                                <span class="text-lg font-bold text-indigo-600">$<span id="nonDrinkerPaysDisplay">0</span></span>
+                            </li>
+                            <li class="px-4 py-3 flex justify-between items-center hover:bg-gray-50 transition-colors">
+                                <div>
+                                    <span class="font-medium text-gray-800 block">喝酒者 (共 <span id="drinkersCountDisplay">0</span> 人)</span>
+                                    <span class="text-xs text-gray-500">共同費用 + 特定費用</span>
+                                </div>
+                                <span class="text-lg font-bold text-indigo-600">$<span id="drinkerPaysDisplay">0</span></span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- 隱藏的純文本供複製用 -->
+            <textarea id="copyTextarea" class="hidden" aria-hidden="true"></textarea>
+
+        </div>
+    </main>
+
+    <footer class="bg-gray-800 text-gray-400 text-center py-4 text-sm mt-auto">
+        <p>&copy; 2026 專業分攤計算器. 祝您活動愉快！</p>
+    </footer>
+
+    <!-- Toast 通知元素 -->
+    <div id="toast"></div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // DOM 元素選取
+            const inputs = {
+                totalPeople: document.getElementById('totalPeople'),
+                drinkingPeople: document.getElementById('drinkingPeople'),
+            };
+            
+            const containers = {
+                common: document.getElementById('commonExpensesContainer'),
+                specific: document.getElementById('specificExpensesContainer')
+            };
+
+            const buttons = {
+                addCommon: document.getElementById('addCommonExpenseBtn'),
+                addSpecific: document.getElementById('addSpecificExpenseBtn'),
+                copy: document.getElementById('copyBtn')
+            };
+
+            const displays = {
+                totalCommon: document.getElementById('totalCommonDisplay'),
+                totalSpecific: document.getElementById('totalSpecificDisplay'),
+                grandTotal: document.getElementById('grandTotalDisplay'),
+                nonDrinkersCount: document.getElementById('nonDrinkersCountDisplay'),
+                drinkersCount: document.getElementById('drinkersCountDisplay'),
+                nonDrinkerPays: document.getElementById('nonDrinkerPaysDisplay'),
+                drinkerPays: document.getElementById('drinkerPaysDisplay')
+            };
+
+            const copyTextarea = document.getElementById('copyTextarea');
+            const toast = document.getElementById('toast');
+
+            // --- 輔助函式 ---
+
+            // 建立新的費用輸入列 HTML 結構
+            const createExpenseRow = (type) => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center space-x-2 mt-2 slide-down'; // 加入簡單動畫類別
+                
+                const inputClass = type === 'common' ? 'common-expense' : 'specific-expense';
+                const focusColor = type === 'common' ? 'focus:border-emerald-500 focus:ring-emerald-500' : 'focus:border-amber-500 focus:ring-amber-500';
+
+                row.innerHTML = `
+                    <input type="text" class="w-1/3 rounded-md border-gray-300 py-2 px-3 ${focusColor} sm:text-sm border" placeholder="自訂項目名稱">
+                    <div class="relative flex-grow rounded-md shadow-sm">
+                        <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                            <span class="text-gray-500 sm:text-sm">$</span>
+                        </div>
+                        <input type="number" min="0" class="${inputClass} form-input block w-full rounded-md border-gray-300 pl-7 pr-8 py-2 ${focusColor} sm:text-sm border" placeholder="輸入金額">
+                         <button type="button" class="absolute inset-y-0 right-0 pr-2 flex items-center text-gray-400 hover:text-red-500 remove-btn">
+                            <i class="ph ph-x-circle text-lg"></i>
+                        </button>
+                    </div>
+                `;
+
+                // 綁定移除按鈕事件
+                const removeBtn = row.querySelector('.remove-btn');
+                removeBtn.addEventListener('click', () => {
+                    row.remove();
+                    calculate(); // 移除後重新計算
+                });
+
+                // 綁定金額輸入事件以觸發計算
+                const amountInput = row.querySelector(`.${inputClass}`);
+                amountInput.addEventListener('input', calculate);
+
+                return row;
+            };
+
+            // 格式化數字 (加入千分位逗號)
+            const formatNumber = (num) => {
+                return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+            };
+
+            // 顯示 Toast 通知
+            const showToast = (message) => {
+                toast.textContent = message;
+                toast.className = "show";
+                setTimeout(() => { toast.className = toast.className.replace("show", ""); }, 3000);
+            };
+
+            // 核心計算邏輯
+            const calculate = () => {
+                // 1. 取得人數
+                let totalPeople = parseInt(inputs.totalPeople.value) || 0;
+                let drinkingPeople = parseInt(inputs.drinkingPeople.value) || 0;
+
+                // 防呆機制
+                if (totalPeople < 1) totalPeople = 1;
+                if (drinkingPeople < 0) drinkingPeople = 0;
+                if (drinkingPeople > totalPeople) {
+                    drinkingPeople = totalPeople;
+                    inputs.drinkingPeople.value = totalPeople; // 強制修正輸入框顯示
+                }
+
+                const nonDrinkingPeople = totalPeople - drinkingPeople;
+
+                // 更新畫面人數顯示
+                displays.nonDrinkersCount.textContent = nonDrinkingPeople;
+                displays.drinkersCount.textContent = drinkingPeople;
+
+                // 2. 計算共同費用總和
+                let totalCommonExpense = 0;
+                document.querySelectorAll('.common-expense').forEach(input => {
+                    totalCommonExpense += parseFloat(input.value) || 0;
+                });
+
+                // 3. 計算特定(喝酒)費用總和
+                let totalSpecificExpense = 0;
+                document.querySelectorAll('.specific-expense').forEach(input => {
+                    totalSpecificExpense += parseFloat(input.value) || 0;
+                });
+
+                const grandTotal = totalCommonExpense + totalSpecificExpense;
+
+                // 更新總計顯示
+                displays.totalCommon.textContent = formatNumber(totalCommonExpense);
+                displays.totalSpecific.textContent = formatNumber(totalSpecificExpense);
+                displays.grandTotal.textContent = formatNumber(grandTotal);
+
+                // 4. 計算分攤金額 (無條件進位至整數，避免找零麻煩)
+                let commonPerPerson = 0;
+                let specificPerPerson = 0;
+
+                if (totalPeople > 0) {
+                    commonPerPerson = Math.ceil(totalCommonExpense / totalPeople);
+                }
+
+                if (drinkingPeople > 0) {
+                    specificPerPerson = Math.ceil(totalSpecificExpense / drinkingPeople);
+                }
+
+                const nonDrinkerPays = commonPerPerson;
+                const drinkerPays = commonPerPerson + specificPerPerson;
+
+                // 更新個人應付顯示
+                displays.nonDrinkerPays.textContent = formatNumber(nonDrinkerPays);
+                displays.drinkerPays.textContent = formatNumber(drinkerPays);
+
+                // 5. 準備複製用的文本
+                generateCopyText(totalPeople, drinkingPeople, nonDrinkingPeople, grandTotal, nonDrinkerPays, drinkerPays);
+            };
+
+            // 產生複製文本
+            const generateCopyText = (total, drinkers, nonDrinkers, grandTotal, nonDrinkerPays, drinkerPays) => {
+                let text = `📋 【活動費用結算明細】\n`;
+                text += `------------------------\n`;
+                text += `總金額：$${formatNumber(grandTotal)}\n`;
+                text += `總人數：${total} 人 (有喝酒 ${drinkers} 人 / 無喝酒 ${nonDrinkers} 人)\n`;
+                text += `------------------------\n`;
+                text += `💵 收費標準：\n`;
+                
+                if (nonDrinkers > 0) {
+                    text += `🔹 無喝酒者：每人交 $${formatNumber(nonDrinkerPays)}\n`;
+                }
+                if (drinkers > 0) {
+                    text += `🔸 喝酒者：每人交 $${formatNumber(drinkerPays)}\n`;
+                }
+                text += `------------------------\n`;
+                text += `請大家確認金額並轉交給主辦人，謝謝！🙏`;
+
+                copyTextarea.value = text;
+            };
+
+            // --- 事件監聽綁定 ---
+
+            // 人數輸入改變時觸發計算
+            Object.values(inputs).forEach(input => {
+                input.addEventListener('input', calculate);
+            });
+
+            // 現有費用輸入改變時觸發計算
+            document.querySelectorAll('.common-expense, .specific-expense').forEach(input => {
+                input.addEventListener('input', calculate);
+            });
+
+            // 新增共同費用欄位
+            buttons.addCommon.addEventListener('click', () => {
+                const newRow = createExpenseRow('common');
+                containers.common.appendChild(newRow);
+            });
+
+            // 新增特定費用欄位
+            buttons.addSpecific.addEventListener('click', () => {
+                const newRow = createExpenseRow('specific');
+                containers.specific.appendChild(newRow);
+            });
+
+            // 複製結果功能
+            buttons.copy.addEventListener('click', () => {
+                // 確保先計算最新結果
+                calculate(); 
+                
+                copyTextarea.select();
+                copyTextarea.setSelectionRange(0, 99999); // 給行動裝置使用
+
+                try {
+                    // 使用新版 Clipboard API 若可用，否則降級使用 execCommand
+                    if (navigator.clipboard && window.isSecureContext) {
+                        navigator.clipboard.writeText(copyTextarea.value).then(() => {
+                            showToast('✅ 結算明細已複製，可直接貼上至 LINE 群組！');
+                        });
+                    } else {
+                        document.execCommand('copy');
+                        showToast('✅ 結算明細已複製，可直接貼上至 LINE 群組！');
+                    }
+                } catch (err) {
+                    showToast('❌ 複製失敗，請手動選取結果複製。');
+                    console.error('Failed to copy: ', err);
+                }
+                
+                // 取消選取 textarea 以免畫面閃爍
+                window.getSelection().removeAllRanges();
+            });
+
+            // 初始載入時計算一次
+            calculate();
+        });
+    </script>
+</body>
+</html>
